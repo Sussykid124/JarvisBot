@@ -7,6 +7,58 @@ JarvisBot listens using JarvisPipeline, communicates with an Arduino-powered rob
 
 ---
 
+
+## Controller mode (Xbox and other mapped gamepads)
+
+Connect a gamepad directly to the computer that runs JarvisBot. You do not need an iPad, Wi-Fi, or an internet connection to drive the robot.
+
+Bluetooth-capable Xbox Wireless controllers, PlayStation controllers, and other SDL-mapped gamepads can work if the host operating system supports them. Use a USB data cable for controllers without compatible Bluetooth support.
+
+### First setup
+
+1. Stop `jarvis.py`. Do not run the voice assistant and controller mode at the same time. Both use the Arduino serial port.
+2. Upload the updated `jarvis.ino` firmware with the Arduino IDE.
+3. Install the controller dependencies in the Python environment on the robot's computer:
+
+   ```sh
+   python -m pip install "pygame>=2.6,<3" "pyserial>=3.5,<4"
+   ```
+
+4. Connect the gamepad with USB or pair it in the computer's Bluetooth settings. On an Xbox Bluetooth controller, hold the pairing button until the Xbox light flashes. Select the controller in Bluetooth settings.
+5. Start controller mode:
+
+   ```sh
+   python controller.py
+   ```
+
+If the serial port is not detected, use `python controller.py --port /dev/ttyACM0` (Linux example) or `python controller.py --port COM3` (Windows example). Use the actual port on your computer.
+
+For a headless Linux computer with BlueZ, use `bluetoothctl`, then `power on`, `agent on`, `default-agent`, and `scan on`. Find the controller address. Use `pair ADDRESS`, `trust ADDRESS`, `connect ADDRESS`, `scan off`, and `quit`. Replace ADDRESS with the displayed controller address.
+
+### Controls
+
+| Xbox control | Action |
+| --- | --- |
+| Hold LB | Enable movement |
+| Left stick / D-pad | Forward, backward, left, or right |
+| Release LB or center the stick | Stop |
+| B | Stop and require re-arming |
+| Ctrl+C in the terminal | Exit controller mode and stop |
+
+Connect only one supported gamepad. The program detects it automatically and waits for reconnection if it disconnects. After a connection, release LB and center the stick before driving. Other SDL-mapped gamepads use the equivalent physical buttons.
+
+The Arduino stops the motors when it does not receive a movement command for 300 ms in controller mode. The Python program also sends stop commands on release, detected disconnect, and exit. Bluetooth disconnect detection depends on the operating system and is not an emergency stop.
+
+**First test:** Keep the wheels off the ground and keep the motor power switch within reach. Verify all four directions, release LB, press B, disconnect the gamepad, and stop the Python process while testing at low risk. Confirm the Arduino removes motor drive. The existing motor wiring and serial direction mapping are unchanged. If a direction is wrong, do not drive on the floor until it is corrected.
+
+Controller mode uses the existing fixed motor speeds. It does not change the OLED face or the existing voice commands. Exit controller mode before you restart `jarvis.py`.
+
+### Controller software tests
+
+Run `python -m unittest -v test_controller` to check the direction mapping and enable / stop logic without a gamepad or Arduino.
+
+---
+
 ## ✨ Features
 
 - **Animated OLED Face**

@@ -32,6 +32,13 @@ unsigned long lastBlinkChange = 0;
 const unsigned long BLINK_OPEN_DURATION   = 3000;
 const unsigned long BLINK_CLOSED_DURATION = 200;
 
+// Controller mode uses a separate protocol to preserve the voice commands.
+const unsigned long GAMEPAD_TIMEOUT_MS = 300;
+bool gamepadMode = false;
+bool gamepadTimedOut = false;
+char gamepadCommand = 's';
+unsigned long lastGamepadCommand = 0;
+
 // ==== Forward Declarations ====
 void forward();
 void backward();
@@ -73,11 +80,48 @@ void setup() {
 }
 
 void loop() {
+  // Check the timeout before processing new commands.
+  if (gamepadMode && gamepadCommand != 's' &&
+      millis() - lastGamepadCommand >= GAMEPAD_TIMEOUT_MS) {
+    stopMotors();
+    gamepadCommand = 's';
+    gamepadTimedOut = true;
+    Serial.println("GAMEPAD_TIMEOUT");
+  }
+
   // Handle Serial commands
   if (Serial.available()) {
     char cmd = Serial.read();
 
-    switch (cmd) {
+    // G and Q switch modes. G acknowledges firmware compatibility.
+    if (cmd == 'G' || cmd == 'Q') {
+      stopMotors();
+      gamepadMode = (cmd == 'G');
+      gamepadCommand = 's';
+      gamepadTimedOut = false;
+      if (gamepadMode) Serial.println("GAMEPAD_READY");
+    } else if (gamepadMode) {
+      // A stop resets the timeout latch. Never accept voice motion in this mode.
+      if (cmd == 's' || cmd == 'S') {
+        if (gamepadCommand != 's') stopMotors();
+        gamepadCommand = 's';
+        gamepadTimedOut = false;
+      } else if (!gamepadTimedOut &&
+                 (cmd == 'f' || cmd == 'b' || cmd == 'l' || cmd == 'r')) {
+        lastGamepadCommand = millis();
+        if (cmd != gamepadCommand) {
+          // Preserve the existing hardware direction mapping used by jarvis.py.
+          stopMotors();
+          switch (cmd) {
+            case 'f': backward(); break;
+            case 'b': forward(); break;
+            case 'l': leftTurn(); break;
+            case 'r': rightTurn(); break;
+          }
+          gamepadCommand = cmd;
+        }
+      }
+    } else switch (cmd) {
 
       // ==== Motor commands ====
       case 'B':
